@@ -52,6 +52,17 @@ def _request(path: str, payload: dict | None = None, timeout: float = 60) -> dic
     if payload is not None:
         body = json.dumps(payload).encode("utf-8")
         headers["Content-Type"] = "application/json"
+    # Use the same profile-scoped key as the Camofox browser plugin. Some
+    # Camofox servers require bearer authentication on every mutating route.
+    if _backend() == "docker":
+        try:
+            from agent.secret_scope import get_secret
+        except ImportError:
+            api_key = os.getenv("CAMOFOX_API_KEY", "")
+        else:
+            api_key = get_secret("CAMOFOX_API_KEY", "") or ""
+        if api_key.strip():
+            headers["Authorization"] = f"Bearer {api_key.strip()}"
     admin_key = os.getenv("CAMOFOX_HUMAN_AUTH_ADMIN_KEY", "").strip()
     if admin_key:
         headers["x-admin-key"] = admin_key
