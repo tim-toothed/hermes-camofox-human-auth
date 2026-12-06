@@ -11,7 +11,7 @@ import os
 import subprocess
 import time
 from pathlib import Path
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import quote, urlsplit, urlunsplit
 from urllib.request import Request, urlopen
 
 
@@ -144,8 +144,26 @@ def _auth_open(args=None, **_kwargs):
     headed_requested = False
     try:
         if _backend() == "docker":
+            display_mode = os.getenv("CAMOFOX_HUMAN_AUTH_DOCKER_DISPLAY", "existing").strip().lower()
+            if display_mode not in ("existing", "virtual"):
+                return json.dumps({"ok": False, "error": "Unknown Docker display mode"})
+            if display_mode == "virtual":
+                public_url = os.getenv("CAMOFOX_NOVNC_PUBLIC_URL", "").strip()
+                parsed = urlsplit(public_url)
+                if (parsed.scheme != "https" or not parsed.hostname or parsed.username or
+                        parsed.password or parsed.query or parsed.fragment):
+                    return json.dumps({"ok": False, "error": "Virtual mode requires an explicitly configured HTTPS noVNC base URL without credentials, query, or fragment"})
             result = _request("/tabs", {"userId": user_id, "sessionKey": session_key, "url": url})
-            return json.dumps({"ok": True, "backend": "docker", "user_id": user_id, "session_key": session_key, "profile_dir": _profile_dir(), "tab": result, "user_action_url": _novnc_url()}, ensure_ascii=False)
+            if display_mode == "virtual":
+                # The toggle restarts this user's context and invalidates the first tab.
+                display = _request(f"/sessions/{quote(user_id, safe='')}/toggle-display", {"headless": "virtual"})
+                if not display.get("ok") or display.get("headless") != "virtual" or not display.get("vncUrl"):
+                    return json.dumps({"ok": False, "error": "Virtual display did not start; no viewer handoff was made", "backend": "docker"})
+                result = _request("/tabs", {"userId": user_id, "sessionKey": session_key, "url": url})
+            viewer_url = _novnc_url()
+            if display_mode == "virtual":
+                viewer_url += "?autoconnect=true&resize=scale"
+            return json.dumps({"ok": True, "backend": "docker", "user_id": user_id, "session_key": session_key, "profile_dir": _profile_dir(), "tab": result, "user_action_url": viewer_url}, ensure_ascii=False)
         _ensure_native_backend()
         mode = _request("/admin/display-mode", {"mode": "headed"}, timeout=60)
         headed_requested = True
