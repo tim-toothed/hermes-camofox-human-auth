@@ -91,6 +91,32 @@ headless automation.
 Use this on a remote server or VPS. Docker provides the browser runtime and
 noVNC provides the private interactive screen for the user.
 
+If the Camofox server requires bearer authentication, configure the existing
+`CAMOFOX_API_KEY` in the active Hermes profile's environment. Human Auth sends
+it as a Bearer token; it does not need a separate copy of the key. Use a
+trusted private network or HTTPS for the API connection. Configure
+`CAMOFOX_NOVNC_PUBLIC_URL` to the base URL of a protected noVNC service when
+its address differs from the default. The Docker backend assumes that the
+service already exposes the same browser session on a usable display; opening
+a tab alone does not enable a virtual display.
+
+#### Optional virtual-display handoff
+
+For Camofox servers supporting `POST /sessions/:userId/toggle-display`, set
+`CAMOFOX_HUMAN_AUTH_DOCKER_DISPLAY=virtual` and set
+`CAMOFOX_NOVNC_PUBLIC_URL` to the HTTPS base URL of your protected viewer.
+The URL must not contain credentials, query parameters or a fragment. This
+mode creates a tab, switches that user to a virtual display, and reopens the
+requested URL in the same session. **The switch closes all existing tabs for
+that Camofox user.** Keep the default `existing` mode to avoid switching.
+
+This mode returns a token-free viewer URL. Use it only when your viewer works
+without a URL token and is protected by a separately authenticated HTTPS proxy;
+restrict direct access to the noVNC port. An HTTPS URL alone does not prove
+that the proxy requires authentication. Servers requiring a viewer URL token
+need a different protected handoff mechanism and are not supported by this
+mode. The display may time out according to the server configuration.
+
 The standard Camofox/Camoufox setup is primarily headless and Linux-oriented.
 This plugin adds the missing human-authentication handoff for local Windows and
 macOS systems while retaining Docker + noVNC for remote Linux servers.
