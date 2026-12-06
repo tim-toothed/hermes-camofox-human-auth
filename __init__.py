@@ -127,7 +127,8 @@ def _status(_args=None, **_kwargs):
         health = _request("/health")
         result["health"] = health
         result["api_ok"] = bool(health.get("ok"))
-        result["ready"] = result["api_ok"] and bool(health.get("browserConnected"))
+        # Docker starts browser contexts lazily when the first tab is created.
+        result["ready"] = result["api_ok"] and (_backend() == "docker" or bool(health.get("browserConnected")))
     except Exception as exc:
         result["error"] = f"Camofox is unavailable: {exc}"
     return json.dumps(result, ensure_ascii=False)

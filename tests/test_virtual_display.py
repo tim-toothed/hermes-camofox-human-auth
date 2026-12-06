@@ -12,6 +12,18 @@ spec.loader.exec_module(plugin)
 
 
 class DisplayTests(unittest.TestCase):
+    def test_idle_docker_backend_is_ready_for_first_tab(self):
+        with patch.dict(os.environ, {"CAMOFOX_HUMAN_AUTH_BACKEND": "docker"}, clear=True), patch.object(plugin, "_request", return_value={"ok": True, "browserConnected": False}):
+            result = json.loads(plugin._status())
+        self.assertTrue(result["api_ok"])
+        self.assertTrue(result["ready"])
+        self.assertFalse(result["health"]["browserConnected"])
+
+    def test_native_idle_backend_is_not_ready(self):
+        with patch.dict(os.environ, {"CAMOFOX_HUMAN_AUTH_BACKEND": "native"}, clear=True), patch.object(plugin, "_request", return_value={"ok": True, "browserConnected": False}):
+            result = json.loads(plugin._status())
+        self.assertFalse(result["ready"])
+
     def test_virtual_restarts_same_user_and_reopens_same_url(self):
         env = {"CAMOFOX_HUMAN_AUTH_BACKEND": "docker", "CAMOFOX_HUMAN_AUTH_DOCKER_DISPLAY": "virtual", "CAMOFOX_NOVNC_PUBLIC_URL": "https://viewer.example.org"}
         replies = [{"tabId": "old"}, {"ok": True, "headless": "virtual", "vncUrl": "http://internal/vnc.html?token=SECRET"}, {"tabId": "new"}]
